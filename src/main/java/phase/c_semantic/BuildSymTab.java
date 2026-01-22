@@ -84,7 +84,7 @@ public class BuildSymTab extends AstVisitorDefault {
 		final InfoKlass kl = new InfoKlass(OBJECT, null);
 		sc = newKlassScope(sc, kl, null);
 		final InfoMethod m = new InfoMethod(MJPrimitiveTypes.BOOL, "equals",
-			new InfoVar("this", new MJTypeClass("Object")), new InfoVar("o", new MJTypeClass("Object")));
+			new InfoVar("this", new MJTypeClass("Object")), new InfoVar("argEquals", new MJTypeClass("Object")));
 		newMethodScope(sc, m, null);
 	}
 

@@ -119,7 +119,7 @@ class SuccessfulMilestonesTest extends common.SuccessfulMilestonesTest {
 
 	// pas de jalon 8
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile9() {
 		super.jalonFile9();

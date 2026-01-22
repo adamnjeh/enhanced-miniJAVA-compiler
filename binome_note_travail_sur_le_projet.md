@@ -94,6 +94,135 @@ On voit que `Type` est un attribut synthétisé parce qu’il est calculé **en 
 
 `compareType(t1, t2)` est récursive parce qu’elle ne vérifie pas seulement l’égalité stricte des types : elle doit aussi décider si `t2` est compatible avec `t1` via le sous-typage (transtypage implicite **vers le haut** dans la hiérarchie des classes). Concrètement, si `t2` est un type de classe différent de `t1`, la méthode remonte la chaîne des ancêtres de `t2` (elle récupère la classe correspondant à `t2`, puis rappelle `compareType(t1, typeDuParentDe(t2))`, puis le parent du parent, ...) jusqu’à trouver `t1` ou atteindre la racine (`Object`/`null`). Cette récursion permet donc d’accepter des affectations/passage d’arguments du style « un `C` peut être utilisé là où on attend un `B` » lorsque `C extends B`.
 
+## Phase 4 : Génération de la Représentation Intermédiaire (IR)
+
+### Questions
+
+**1. Pour traduire les nœuds de l'AST de type ExprNew, que fait notre compilateur ? Quel constructeur ?**
+
+Notre compilateur traduit un nœud `ExprNew` (instanciation d'objet `new KlassName()`) en utilisant le constructeur `QNew(IRLabel, IRVariable)`. Concrètement :
+- On visite d'abord les enfants via `defaultVisit(n)` (bien que `ExprNew` n'ait pas de sous-expressions)
+- On crée une nouvelle variable temporaire avec `newTemp()` pour stocker l'adresse de l'objet créé
+- On associe cette variable au nœud via `setVar(n, newTemp())`
+- On émet l'instruction IR `QNew(buildLabel(n.klassId().name()), getVar(n))` qui représente l'allocation mémoire
+
+Exemple : pour `new Test2()`, on génère quelque chose comme `t_0 = new Test2`, où `t_0` est la variable temporaire qui contiendra l'adresse de l'objet alloué.
+
+**2. Quel est le rôle de l'attribut currentMethod ? Comment est-il manipulé ? Est-ce un attribut synthétisé ou hérité ?**
+
+`currentMethod` est un **attribut hérité** (attribut de contexte) qui contient le nom de la méthode actuellement traduite. Son rôle est d'associer une portée locale aux variables temporaires `IRTempVar` générées, ce qui permet une meilleure gestion de l'allocation mémoire ultérieure (chaque variable temporaire appartient à une méthode spécifique).
+
+**Manipulation :**
+- Initialisé à `null` dans le constructeur de `Intermediate`
+- Au début de la visite de `KlassMain` ou `AstMethod`, on sauvegarde l'ancienne valeur (`saved = this.currentMethod`)
+- On positionne le nouveau contexte (`this.currentMethod = "main"` ou `this.currentMethod = n.methodId().name()`)
+- On visite les enfants (la valeur est propagée/héritée vers le bas de l'arbre)
+- À la fin, on restaure l'ancienne valeur (`this.currentMethod = saved`)
+
+C'est un attribut hérité car il est transmis du parent vers les enfants lors de la traversée de l'AST, permettant aux nœuds descendants (expressions, instructions) de savoir dans quelle méthode ils se trouvent.
+
+**3. Que fait notre compilateur du problème du dangling else ? Comment le traduit-on ?**
+
+Le "dangling else" n'est pas un problème dans MiniJAVA car la grammaire est non ambiguë : chaque `if` a **obligatoirement** une clause `else` explicite (règle : `if (expr) stmt else stmt`). Il n'y a donc pas d'ambiguïté sur l'association else/if comme en C.
+
+**Traduction :**
+Notre compilateur traduit un `StmtIf` de manière classique avec deux labels :
+1. On évalue la condition `test` et récupère son résultat dans une variable
+2. On émet `QJumpCond(l1, getVar(n.test()))` : saute à `l1` si la condition est **fausse**
+3. On traduit le bloc `ifTrue` (exécuté si condition vraie)
+4. On émet `QJump(l2)` pour sauter à la fin
+5. On pose le label `l1` (début du bloc else)
+6. On traduit le bloc `ifFalse`
+7. On pose le label `l2` (fin du if-else)
+
+Cette structure garantit une exécution correcte : soit on exécute `ifTrue` puis on saute après `ifFalse`, soit on saute directement à `ifFalse`.
+
+**4. Quel usage fait-on des étiquettes/labels ? Pour quels types de nœud de l'AST sont-elles utilisées et pourquoi ?**
+
+Les labels (étiquettes) servent de **points de destination** pour les instructions de saut dans le code intermédiaire. On les utilise pour implémenter les structures de contrôle :
+
+**1. Méthodes (`KlassMain`, `AstMethod`) :**
+- Label de méthode avec `QLabelMeth` ou `QLabel` : marque le point d'entrée de la méthode
+- Permet aux instructions `QCall` de savoir où sauter pour appeler une méthode
+- Exemple : `"main"` ou `"Start"<2>` (méthode Start avec 2 paramètres)
+
+**2. Instructions conditionnelles (`StmtIf`) :**
+- Deux labels (`l1`, `l2`) pour gérer les branchements if-then-else
+- `l1` marque le début du bloc `else`, `l2` marque la fin du `if`
+- Utilisés avec `QJumpCond` (saut conditionnel) et `QJump` (saut inconditionnel)
+
+**3. Boucles (`StmtWhile`) :**
+- Deux labels (`l1`, `l2`) pour gérer l'itération
+- `l1` marque le début de la boucle (où on reteste la condition), `l2` marque la sortie
+- Permet de revenir au début avec `QJump(l1)` et de sortir avec `QJumpCond(l2, condition)`
+
+**4. Appels de méthodes (`ExprCall`, `StmtPrint`) :**
+- Labels pour identifier les fonctions appelées (nom de méthode ou fonction système comme `_println`, `_exit`)
+- Utilisés dans `QCall` et `QCallStatic`
+
+**Pourquoi ?** Les labels sont essentiels car le code intermédiaire est linéaire (séquence d'instructions), mais l'exécution n'est pas toujours séquentielle : il faut des points de repère pour implémenter les sauts conditionnels, boucles et appels de fonctions. C'est l'équivalent des adresses/numéros de ligne en langage machine.
+
+### Bonus implémentés
+
+#### Bonus 1 : Optimisation de Constant Folding
+
+**État :** ✅ Implémenté et testé
+
+**Description :** Évaluation directe des opérations sur des constantes à la compilation plutôt que de générer du code pour les évaluer à l'exécution.
+
+**Implémentation :**
+- Méthodes `evalBinaryConst()` et `evalUnaryConst()` pour calculer les résultats
+- Vérification `instanceof IRConst` dans les visiteurs `ExprOpBin` et `ExprOpUn`
+- Si les deux opérandes sont des constantes, calcul direct et création d'une `IRConst` résultat
+
+**Exemple (Test102 : `2 + 6 * 7 - (5 - 3)`) :**
+- Avant : génération de plusieurs `QAssign` avec variables temporaires
+- Après : directement `param 42`, aucune variable temporaire
+- Gain : code IR plus compact et efficace
+
+#### Bonus 2 : Évaluation en Court-Circuit (Short-Circuit Evaluation)
+
+**État :** ✅ Implémenté et testé
+
+**Description :** Traduction des opérateurs booléens `&&` et `!` avec évaluation conditionnelle, conforme à la sémantique Java. Le second opérande n'est évalué que si nécessaire, ce qui évite les `NullPointerException` et optimise l'exécution.
+
+**Opérateurs traduits en forme conditionnelle :**
+- `exp1 && exp2` ≡ `exp1 ? exp2 : false`
+- `!exp1` ≡ `exp1 ? false : true`
+
+**Implémentation pour `&&` (AND) :**
+```
+traduction(exp1)
+setVar node newTemp()
+QCopy getVar(exp1), getVar(node)    // Copie exp1 dans résultat
+QJumpCond L0, getVar(exp1)          // Si exp1 false, saute (garde false)
+traduction(exp2)                     // Sinon évalue exp2
+QCopy getVar(exp2), getVar(node)    // Copie exp2 dans résultat
+QLabel L0
+```
+
+**Implémentation pour `!` (NOT) :**
+```
+traduction(exp)
+setVar node newTemp()
+QJumpCond L0, getVar(exp)           // Si exp false, saute à L0
+QCopy 0, getVar(node)               // exp true → résultat = false
+QJump L1
+QLabel L0
+QCopy 1, getVar(node)               // exp false → résultat = true
+QLabel L1
+```
+
+**Avantages :**
+- **Sécurité** : Conforme à Java, évite l'évaluation d'expressions dangereuses (ex: `(n != null) && (n.isTrue())`)
+- **Performance** : Évite l'évaluation du second opérande si le premier suffit
+- **Code correct** : Plus de `QAssignUnary` pour NOT, tout est traduit en sauts conditionnels
+
+**Tests validés :**
+- Test106 (jalon 6) : opérateurs booléens complexes avec `&&` et `!`
+- Test202 : expressions booléennes variées
+- Tous les 16 tests des jalons passent
+
 
 ## Phase N : Titre de la phase
 

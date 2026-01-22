@@ -111,7 +111,7 @@ final class ErrorsSemanticsUndefOrDupTest {
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("undef method on type (a non-method, then type mismatch")
 	void test405SemanticError8() {
 		String toParse = codeInBarBar("i = i.compute(); // FAIL : undef Class (+...)");
@@ -125,34 +125,34 @@ final class ErrorsSemanticsUndefOrDupTest {
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("unknown type, then type mismatch")
 	void test405SemanticError10() {
 		String toParse = codeInBarBar("op = new i(); // FAIL : class undef (+ type)");
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("unknown type, then type mismatch 2")
 	void test405SemanticError11() {
 		String toParse = codeInBarBar("op = new op(); // FAIL : class undef (+ type)");
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("unknown variable, then undef and type mismatch")
 	void test405SemanticError12() {
 		String toParse = codeInBarBar("i1 = 10; // FAIL : var undef");
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("redefinition 1")
 	void test405SemanticError13() {
 		Assertions.assertDoesNotThrow(() -> stringCompiler(codeInBarBar("boolean b; // Redefinition")));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("redefinition 2")
 	void test405SemanticError14() {
 		Assertions.assertDoesNotThrow(() -> stringCompiler(codeInBarBar("boolean i; // Redefinition2")));
