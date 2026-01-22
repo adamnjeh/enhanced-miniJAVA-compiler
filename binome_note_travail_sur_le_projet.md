@@ -162,66 +162,144 @@ Les labels (étiquettes) servent de **points de destination** pour les instructi
 
 **Pourquoi ?** Les labels sont essentiels car le code intermédiaire est linéaire (séquence d'instructions), mais l'exécution n'est pas toujours séquentielle : il faut des points de repère pour implémenter les sauts conditionnels, boucles et appels de fonctions. C'est l'équivalent des adresses/numéros de ligne en langage machine.
 
-### Bonus implémentés
 
-#### Bonus 1 : Optimisation de Constant Folding
+## Phase 5 : Génération de Code MIPS
 
-**État :** ✅ Implémenté et testé
+### État d'avancement des travaux sur la phase
 
-**Description :** Évaluation directe des opérations sur des constantes à la compilation plutôt que de générer du code pour les évaluer à l'exécution.
+- [x] Phase 5 : terminée
+- [x] Implémentation de tous les visiteurs ToMips
+- [x] Support complet des tableaux (allocation, accès, longueur)
+- [x] Convention d'appel MIPS avec caller-save et callee-save
+- [x] Gestion des erreurs (array bounds, negative array size)
+- [x] Tous les tests passent (16/16 milestones)
 
-**Implémentation :**
-- Méthodes `evalBinaryConst()` et `evalUnaryConst()` pour calculer les résultats
-- Vérification `instanceof IRConst` dans les visiteurs `ExprOpBin` et `ExprOpUn`
-- Si les deux opérandes sont des constantes, calcul direct et création d'une `IRConst` résultat
+### Questions
 
-**Exemple (Test102 : `2 + 6 * 7 - (5 - 3)`) :**
-- Avant : génération de plusieurs `QAssign` avec variables temporaires
-- Après : directement `param 42`, aucune variable temporaire
-- Gain : code IR plus compact et efficace
+**1. Quels sont les instructions de la représentation intermédiaire (quadruplets) qui sont impliquées dans la réalisation de la convention d'appel ? Quelles sont les méthodes utilitaires de la classe ToMips que l'on peut enchaîner pour la mise en œuvre de la convention d'appel (de l'appel au retour, chez l'appelante et chez l'appelée) ? Indiquer la séquence.**
 
-#### Bonus 2 : Évaluation en Court-Circuit (Short-Circuit Evaluation)
+**Instructions IR impliquées dans la convention d'appel :**
 
-**État :** ✅ Implémenté et testé
+1. **QParam** : Empile les paramètres avant un appel (collectés dans `ArrayList<IRVariable> params`)
+2. **QCall** : Appel d'une méthode d'instance avec `nbArgs` paramètres
+3. **QCallStatic** : Appel d'une fonction statique (comme `_println`, `_exit`)
+4. **QLabelMeth** : Marque le point d'entrée d'une méthode avec son nombre de paramètres
+5. **QReturn** : Retour depuis une méthode avec une valeur de retour
 
-**Description :** Traduction des opérateurs booléens `&&` et `!` avec évaluation conditionnelle, conforme à la sémantique Java. Le second opérande n'est évalué que si nécessaire, ce qui évite les `NullPointerException` et optimise l'exécution.
+**Séquence complète de la convention d'appel :**
 
-**Opérateurs traduits en forme conditionnelle :**
-- `exp1 && exp2` ≡ `exp1 ? exp2 : false`
-- `!exp1` ≡ `exp1 ? false : true`
-
-**Implémentation pour `&&` (AND) :**
+**CÔTÉ APPELANT (visit(QCall)) :**
 ```
-traduction(exp1)
-setVar node newTemp()
-QCopy getVar(exp1), getVar(node)    // Copie exp1 dans résultat
-QJumpCond L0, getVar(exp1)          // Si exp1 false, saute (garde false)
-traduction(exp2)                     // Sinon évalue exp2
-QCopy getVar(exp2), getVar(node)    // Copie exp2 dans résultat
-QLabel L0
+1. callerSave()              // Sauvegarde T0-T9, FP, A0-A3 sur la pile
+2. regLoad(A1-A3, params)    // Charge arguments 1,2,3 dans A1, A2, A3
+3. regLoad(A0, params[0])    // Charge argument 0 (this) dans A0 (en dernier!)
+4. mw.jumpIn(function)       // jal vers la fonction
+5. callerRestore()           // Restaure T0-T9, FP, A0-A3 depuis la pile
+6. regStore(V0, result)      // Récupère le résultat depuis V0
+7. params.clear()            // Nettoie la liste des paramètres
 ```
 
-**Implémentation pour `!` (NOT) :**
+**CÔTÉ APPELÉ (visit(QLabelMeth)) - PROLOGUE :**
 ```
-traduction(exp)
-setVar node newTemp()
-QJumpCond L0, getVar(exp)           // Si exp false, saute à L0
-QCopy 0, getVar(node)               // exp true → résultat = false
-QJump L1
-QLabel L0
-QCopy 1, getVar(node)               // exp false → résultat = true
-QLabel L1
+1. mw.label(function)                    // Label de la méthode
+2. mw.move(FP, SP)                       // FP = SP (sauvegarde SP)
+3. mw.plus(SP, -frameSize)               // Alloue la trame
+4. calleeSave()                          // Sauvegarde RA et S0-S7
+5. mw.storeOffset(A1-A3, -40($fp)...)    // Recopie A1,A2,A3 en variables locales
 ```
 
-**Avantages :**
-- **Sécurité** : Conforme à Java, évite l'évaluation d'expressions dangereuses (ex: `(n != null) && (n.isTrue())`)
-- **Performance** : Évite l'évaluation du second opérande si le premier suffit
-- **Code correct** : Plus de `QAssignUnary` pour NOT, tout est traduit en sauts conditionnels
+**CÔTÉ APPELÉ (visit(QReturn)) - ÉPILOGUE :**
+```
+1. calleeRestore()           // Restaure RA et S0-S7
+2. regLoad(V0, returnValue)  // Charge la valeur de retour dans V0
+3. mw.move(SP, FP)           // Désalloue la trame (SP = FP)
+4. mw.jumpOut()              // jr $ra (retour)
+```
 
-**Tests validés :**
-- Test106 (jalon 6) : opérateurs booléens complexes avec `&&` et `!`
-- Test202 : expressions booléennes variées
-- Tous les 16 tests des jalons passent
+**Justifications de l'ordre :**
+- **A0 chargé en dernier** : Évite l'écrasement. Si un argument dépend de `this` (ex: `rec.f(this.field)`), charger A0 en premier détruirait l'accès à `this.field`. On charge donc A1-A3 d'abord, puis A0.
+- **callerSave avant les charges** : Les registres T0-T9 et A0-A3 peuvent contenir des valeurs de l'appelant qu'on doit préserver.
+- **calleeSave après allocation trame** : RA contient l'adresse de retour, S0-S7 doivent être préservés par l'appelé.
+
+**2. Dans une méthode d'instance, comment le compilateur MiniJAVA accède-t-il à un attribut de l'instance ? Via quel registre ?**
+
+Le compilateur accède aux attributs d'instance via le **registre $A0** qui contient le pointeur `this`.
+
+**Mécanisme détaillé :**
+
+1. **Convention d'appel** : Lors d'un appel de méthode `objet.methode(args)`, le paramètre implicite `this` (le receveur de l'appel) est toujours passé comme premier paramètre dans le registre **$A0**.
+
+2. **Allocation mémoire** : Dans la passe `Allocator`, les attributs de classe sont alloués avec un décalage (offset) depuis le début de l'objet. Par exemple, dans une classe avec héritage :
+   ```
+   class Test4 { int a; }           → a à l'offset 0($a0)
+   class Test3 extends Test4 {      → a à l'offset 0($a0)
+       int b; boolean c;             → b à l'offset 8($a0), c à l'offset 4($a0)
+   }
+   ```
+
+3. **Accès via AccessOff** : L'allocateur crée un `AccessOff` pour chaque attribut d'instance. Par exemple `int a` devient `AccessOff(0, $a0)`, ce qui génère les instructions MIPS :
+   - **Lecture** : `lw $v0, 0($a0)` (charge l'attribut `a` dans V0)
+   - **Écriture** : `sw $v0, 0($a0)` (stocke V0 dans l'attribut `a`)
+
+4. **Dans les méthodes** : Le paramètre `this` reste dans $A0 pendant l'exécution du prologue, puis les variables locales accèdent aux attributs via leur offset relatif à $A0.
+
+**Exemple concret (Test109) :**
+```java
+class Test2 {
+    int d;           // offset 20($a0)
+    int[] e;         // offset 16($a0)
+    
+    public int Start(int y) {
+        d = 4;       // Génère: li $v0, 4; sw $v0, 20($a0)
+        e[0] = a;    // Charge e depuis 16($a0), puis accès tableau
+    }
+}
+```
+
+**3. Quelles sont les variables globales dans un programme MiniJAVA ? Où sont-elles en mémoire ?**
+
+Dans MiniJAVA, les **variables globales** sont les **variables temporaires créées dans le main** (portée "main"). Elles sont les seules variables qui ne sont ni des paramètres, ni des variables locales de méthodes, ni des attributs d'instance.
+
+**Variables globales :**
+- Ce sont les `IRTempVar` dont le `scope()` est `"main"` (créées lors de la traduction du corps du main)
+- Exemple : Dans Test109, `t_78` et `t_79` stockent respectivement l'objet `new Test2()` et le résultat de l'appel `Start(0)`
+
+**Allocation en mémoire :**
+
+1. **Segment de données (.data)** : Les variables globales sont allouées dans le **global pointer ($GP)** avec un offset. L'allocateur calcule un `globalSize` qui est la taille totale nécessaire.
+
+2. **AccessOff avec $GP** : Chaque variable globale obtient un `AccessOff(offset, $gp)`. Par exemple :
+   ```
+   Access {t_78=0($gp), t_79=4($gp), ...}
+   globalSize (main) 8  // 2 variables × 4 octets
+   ```
+
+3. **Accès MIPS** : 
+   - **Lecture** : `lw $v0, 0($gp)` pour `t_78`
+   - **Écriture** : `sw $v0, 4($gp)` pour `t_79`
+
+**Pourquoi $GP ?**
+- Le registre **$GP (Global Pointer)** est initialisé au début du programme pour pointer vers le segment de données
+- Il permet un accès rapide aux variables globales avec des adresses relatives
+- Les variables globales persistent pendant toute l'exécution du programme
+
+**Résumé des zones mémoire dans MiniJAVA :**
+- **Tas (heap)** : Objets et tableaux alloués dynamiquement (via `_new_object`)
+- **Pile (stack)** : Variables locales de méthodes, paramètres sauvegardés, registres caller/callee-saved
+- **Segment de données ($GP)** : Variables globales (temporaires du main)
+- **Segment de code (.text)** : Instructions MIPS du programme
+
+### Commentaires du binôme sur la phase :
+
+La Phase 5 a été complétée avec succès. Tous les visiteurs de ToMips ont été implémentés pour générer du code MIPS correct à partir de la représentation intermédiaire. Les points clés de l'implémentation :
+
+1. **Convention d'appel MIPS** : Respecte scrupuleusement la séparation caller-save (T0-T9, FP, A0-A3) et callee-save (RA, S0-S7). L'ordre de chargement des paramètres évite l'écrasement prématuré de $A0.
+
+2. **Gestion des tableaux** : Les tableaux sont représentés avec la longueur dans le premier mot, suivie des données. La vérification des bornes (0 ≤ index < length) est systématique avec saut vers les labels d'erreur `_error_array_bounds` et `_error_negative_array_size`.
+
+3. **Optimisations** : Le visiteur QCopy implémente deux optimisations pour éviter les copies inutiles quand la source ou la destination est déjà dans un registre (AccessReg).
+
+4. **Tests** : Les 16 tests de milestones passent tous, et l'exécution MIPS (avec MARS) produit les résultats attendus. Le compilateur MiniJAVA est maintenant complet et fonctionnel !
 
 
 ## Phase N : Titre de la phase

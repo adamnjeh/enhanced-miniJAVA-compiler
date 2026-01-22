@@ -87,8 +87,37 @@ public class LinkRuntime {
 				    syscall # print int
 				    li   $v0,  17
 				    syscall # exit with status
+				""");
+
+		// Error: array bounds
+		mw.print("""
+				_error_array_bounds:
+				  ## Array index out of bounds
+				    la   $a0, MsgArrayBounds
+				    li   $v0,  4
+				    syscall # print string
+				    li   $a0, 242
+				    li   $v0,  17
+				    syscall # exit with status
+				""");
+
+		// Error: negative array size
+		mw.print("""
+				_error_negative_array_size:
+				  ## Negative array size
+				    la   $a0, MsgNegativeArraySize
+				    li   $v0,  4
+				    syscall # print string
+				    li   $a0, 243
+				    li   $v0,  17
+				    syscall # exit with status
+				""");
+
+		mw.print("""
 				.data
 				MsgExit: .asciiz "Exit status "
+				MsgArrayBounds: .asciiz "Error: Array index out of bounds\\n"
+				MsgNegativeArraySize: .asciiz "Error: Negative array size\\n"
 				.text
 				""");
 	}

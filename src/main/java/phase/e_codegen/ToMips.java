@@ -4,10 +4,24 @@ import phase.d_intermediate.IntermediateRepresentation;
 import phase.d_intermediate.ir.IRQuadruple;
 import phase.d_intermediate.ir.IRVariable;
 import phase.d_intermediate.ir.IRvisitorDefault;
+import phase.d_intermediate.ir.QAssign;
+import phase.d_intermediate.ir.QAssignArrayFrom;
+import phase.d_intermediate.ir.QAssignArrayTo;
+import phase.d_intermediate.ir.QAssignUnary;
+import phase.d_intermediate.ir.QCall;
 import phase.d_intermediate.ir.QCallStatic;
+import phase.d_intermediate.ir.QCopy;
+import phase.d_intermediate.ir.QJump;
+import phase.d_intermediate.ir.QJumpCond;
 import phase.d_intermediate.ir.QLabel;
+import phase.d_intermediate.ir.QLabelMeth;
+import phase.d_intermediate.ir.QLength;
+import phase.d_intermediate.ir.QNew;
+import phase.d_intermediate.ir.QNewArray;
 import phase.d_intermediate.ir.QParam;
+import phase.d_intermediate.ir.QReturn;
 import phase.e_codegen.access.Access;
+import phase.e_codegen.access.AccessReg;
 
 /**
  * La traduction de la forme intermédiaire vers MIPS.
@@ -245,5 +259,236 @@ public class ToMips extends IRvisitorDefault {
             throw new compil.util.CompilerException("ToMips : wrong special " + function);
         }
         this.params.clear();
+    }
+
+    @Override
+    public void visit(final QJump q) {
+        mw.jump(q.arg1().name());
+    }
+
+    @Override
+    public void visit(final QJumpCond q) {
+        regLoad(MIPSRegister.V0, q.arg2());
+        mw.jumpIfNot(MIPSRegister.V0, q.arg1().name());
+    }
+
+    @Override
+    public void visit(final QNew q) {
+        final String klassName = q.arg1().name();
+        final Integer size = this.allocator.classSize(klassName);
+        if (size == null) {
+            throw new compil.util.CompilerException("ToMips.QNew : unknown size for class " + klassName);
+        }
+        if (size < 0) {
+            throw new compil.util.CompilerException("ToMips.QNew : negative size malloc for class " + klassName);
+        }
+        push(MIPSRegister.A0);
+        mw.load(MIPSRegister.A0, size);
+        mw.jumpIn("_new_object");
+        regStore(MIPSRegister.V0, q.result());
+        pull(MIPSRegister.A0);
+    }
+
+    @Override
+    public void visit(final QCopy q) {
+        // optimisation 1
+        if (this.allocator.access(q.arg1()) instanceof AccessReg regArg1) {
+            regStore(regArg1.getRegister(), q.result());
+            return;
+        }
+        // optimisation 2
+        if (this.allocator.access(q.result()) instanceof AccessReg regResult) {
+            regLoad(regResult.getRegister(), q.arg1());
+            return;
+        }
+        // cas général
+        regLoad(MIPSRegister.V0, q.arg1());
+        regStore(MIPSRegister.V0, q.result());
+    }
+
+    @Override
+    public void visit(final QAssign q) {
+        regLoad(MIPSRegister.V0, q.arg1());
+        regLoad(MIPSRegister.V1, q.arg2());
+        switch (q.op()) {
+        case PLUS -> mw.plus(MIPSRegister.V0, MIPSRegister.V1);
+        case MINUS -> mw.moins(MIPSRegister.V0, MIPSRegister.V1);
+        case TIMES -> mw.fois(MIPSRegister.V0, MIPSRegister.V1);
+        case AND -> mw.et(MIPSRegister.V0, MIPSRegister.V1);
+        case LESS -> mw.inferieur(MIPSRegister.V0, MIPSRegister.V1);
+        default -> throw new compil.util.CompilerException("Invalid binary Operator " + q.op());
+        }
+        regStore(MIPSRegister.V0, q.result());
+    }
+
+    @Override
+    public void visit(final QAssignUnary q) {
+        regLoad(MIPSRegister.V0, q.arg1());
+        if (q.op() == compil.util.MJOperators.NOT) {
+            mw.not(MIPSRegister.V0);
+        } else {
+            throw new compil.util.CompilerException("Invalid unary Operator " + q.op());
+        }
+        regStore(MIPSRegister.V0, q.result());
+    }
+
+    @Override
+    public void visit(final QCall q) {
+        final String function = q.arg1().name();
+        final int nbArg = q.arg2().value();
+        // check nombre d'arguments
+        if (nbArg != this.params.size()) {
+            throw new compil.util.CompilerException("ToMips : Params error");
+        }
+        // Sauvegarde registres non préservés par un appel de fonction
+        callerSave();
+        // Passage des Arguments dans $A0-$A3 puis dans la pile
+        // N.B. : Danger d'écrasement sur les registres $A_i :
+        // si les valeurs des arguments de l'appelé dépendent
+        // des arguments de l'appelant, il ne faut pas prendre
+        // ces valeurs dans les registres $A_i mais dans la sauvegarde des $A_i
+        // que l'on vient de faire sur la pile !
+        // Exemple : rec.f(tutu,titi) avec tutu = champs d'objet
+        // this = $A0
+        // tutu == this.tutu == Offset_tutu ( $A0 )
+        // si on affecte d'abord $A0 (this=rec), on a perdu (rec.tutu??) !!!
+        // Seul $A0 reste alloué dans un registre
+        // les paramètres $A1, $A2, $A3 sont obligatoirement
+        // recopiées dans des variables locales allouées dans la frame.
+        // => Seule contrainte contre l'écrasement :
+        // l'argument A0 est chargé (et écrasé) le dernier.
+        // arguments 1, 2 ,3 dans A1, A2, A3
+        mw.com("--arguments 1, 2, 3 dans A1, A2, A3");
+        for (int i = 1; i < NBARGS && i < nbArg; i++) {
+            regLoad(AREGS[i], this.params.get(i));
+        }
+        // argument 0 == this, obligatoirement le dernier, dans $A0
+        mw.com("--argument 0 == this, obligatoirement le dernier, dans $A0");
+        regLoad(MIPSRegister.A0, this.params.get(0));
+        // Jump
+        mw.com("--saut dans la fonction " + function);
+        mw.jumpIn(function);
+        // restauration registre
+        callerRestore();
+        // resultat dans V0
+        regStore(MIPSRegister.V0, q.result());
+        // clear des QParams
+        this.params.clear();
+    }
+
+    @Override
+    public void visit(final QLabelMeth q) {
+        final String function = q.arg1().name();
+        mw.label(function);
+        mw.com("--création de la trame dans l'appelé");
+        mw.com("positionne la trame $fp (et sauvegarde $sp)");
+        mw.move(MIPSRegister.FP, MIPSRegister.SP); // positionne la trame $fp (et sauvegarde $sp)
+        mw.com("alloue la trame : " + MIPSRegister.SP + ", " + -allocator.frameSize(function));
+        mw.plus(MIPSRegister.SP, -allocator.frameSize(function)); // alloue la trame
+        // démarrage de l'appelé par la sauvegarde des registres ra puis s0-s7
+        calleeSave();
+        // A1, A2, A3 recopiés comme variables locales
+        final int local0 = -allocator.frameSizeMin() - SIZEOF;
+        mw.com("recopie de A1, A2, A3 comme variables locales : " + local0);
+        final int nbArg = q.arg2().value();
+        if (nbArg > 1) {
+            mw.storeOffset(MIPSRegister.A1, local0, MIPSRegister.FP);
+        }
+        if (nbArg > 2) {
+            mw.storeOffset(MIPSRegister.A2, local0 - SIZEOF, MIPSRegister.FP);
+        }
+        if (nbArg > 3) {
+            mw.storeOffset(MIPSRegister.A3, local0 - 2 * SIZEOF, MIPSRegister.FP);
+        }
+        // NB : l'execution des 3 copies sans tester le nombre d'arguments
+        // donne aussi un code correct
+        // Initialisation des variables locales
+        // on devrait le faire ici mais on a oublié !!!
+        mw.com("--fin de la création de la trame dans l'appelé");
+        mw.com("--code de l'appelé " + q.arg1());
+    }
+
+    @Override
+    public void visit(final QReturn q) {
+        calleeRestore();
+        regLoad(MIPSRegister.V0, q.arg1());
+        mw.com("--déallocation de la trame en restaurant SP à partir de FP");
+        mw.move(MIPSRegister.SP, MIPSRegister.FP);
+        mw.com("--retour à l'appelant en utilisant RA qui vient d'être récupéré");
+        mw.jumpOut();
+    }
+
+    @Override
+    public void visit(final QNewArray q) {
+        // result = new type[size]
+        // On alloue : 4 octets pour la taille + size*4 octets pour les données
+        regLoad(MIPSRegister.V0, q.arg2()); // V0 = taille du tableau
+        // Vérification : taille >= 0
+        mw.com("--vérification que la taille du tableau est >= 0");
+        mw.inst("bltz " + MIPSRegister.V0.toString() + ", _error_negative_array_size");
+        // Calcul de la taille totale : (size + 1) * 4
+        mw.com("--calcul de la taille totale : (size + 1) * 4");
+        mw.plus(MIPSRegister.V0, 1); // V0 = size + 1
+        mw.inst("sll " + MIPSRegister.V0.toString() + ", " + MIPSRegister.V0.toString() + ", 2"); // V0 = V0 * 4
+        // Allocation
+        push(MIPSRegister.A0);
+        mw.move(MIPSRegister.A0, MIPSRegister.V0); // A0 = taille totale
+        mw.jumpIn("_new_object");
+        pull(MIPSRegister.A0);
+        // V0 contient maintenant l'adresse du tableau
+        // On écrit la taille dans le premier mot
+        regLoad(MIPSRegister.V1, q.arg2()); // V1 = taille du tableau
+        mw.storeOffset(MIPSRegister.V1, 0, MIPSRegister.V0); // tableau[0] = taille
+        // Stocker l'adresse du tableau dans result
+        regStore(MIPSRegister.V0, q.result());
+    }
+
+    @Override
+    public void visit(final QLength q) {
+        // result = length(arg1)
+        // La taille est stockée dans le premier mot du tableau
+        regLoad(MIPSRegister.V0, q.arg1()); // V0 = adresse du tableau
+        mw.loadOffset(MIPSRegister.V0, 0, MIPSRegister.V0); // V0 = tableau[0] = taille
+        regStore(MIPSRegister.V0, q.result());
+    }
+
+    @Override
+    public void visit(final QAssignArrayFrom q) {
+        // result = arg1[arg2]
+        regLoad(MIPSRegister.V0, q.arg1()); // V0 = adresse du tableau
+        regLoad(MIPSRegister.V1, q.arg2()); // V1 = index
+        // Vérification des bornes : 0 <= index < length
+        mw.com("--vérification des bornes du tableau");
+        mw.inst("bltz " + MIPSRegister.V1.toString() + ", _error_array_bounds"); // index < 0 ?
+        mw.loadOffset(MIPSRegister.T0, 0, MIPSRegister.V0); // T0 = length
+        mw.inst("bge " + MIPSRegister.V1.toString() + ", " + MIPSRegister.T0.toString() + ", _error_array_bounds"); // index >= length ?
+        // Calcul de l'adresse : base + (index + 1) * 4
+        mw.com("--calcul de l'adresse de l'élément");
+        mw.plus(MIPSRegister.V1, 1); // V1 = index + 1 (décalage pour la taille)
+        mw.inst("sll " + MIPSRegister.V1.toString() + ", " + MIPSRegister.V1.toString() + ", 2"); // V1 = V1 * 4
+        mw.inst("add " + MIPSRegister.V0.toString() + ", " + MIPSRegister.V0.toString() + ", " + MIPSRegister.V1.toString() + ""); // V0 = base + offset
+        // Lecture de la valeur
+        mw.loadOffset(MIPSRegister.V0, 0, MIPSRegister.V0); // V0 = tableau[index]
+        regStore(MIPSRegister.V0, q.result());
+    }
+
+    @Override
+    public void visit(final QAssignArrayTo q) {
+        // result[arg2] = arg1
+        regLoad(MIPSRegister.V0, q.result()); // V0 = adresse du tableau
+        regLoad(MIPSRegister.V1, q.arg2()); // V1 = index
+        regLoad(MIPSRegister.T1, q.arg1()); // T1 = valeur à affecter
+        // Vérification des bornes : 0 <= index < length
+        mw.com("--vérification des bornes du tableau");
+        mw.inst("bltz " + MIPSRegister.V1.toString() + ", _error_array_bounds"); // index < 0 ?
+        mw.loadOffset(MIPSRegister.T0, 0, MIPSRegister.V0); // T0 = length
+        mw.inst("bge " + MIPSRegister.V1.toString() + ", " + MIPSRegister.T0.toString() + ", _error_array_bounds"); // index >= length ?
+        // Calcul de l'adresse : base + (index + 1) * 4
+        mw.com("--calcul de l'adresse de l'élément");
+        mw.plus(MIPSRegister.V1, 1); // V1 = index + 1 (décalage pour la taille)
+        mw.inst("sll " + MIPSRegister.V1.toString() + ", " + MIPSRegister.V1.toString() + ", 2"); // V1 = V1 * 4
+        mw.inst("add " + MIPSRegister.V0.toString() + ", " + MIPSRegister.V0.toString() + ", " + MIPSRegister.V1.toString() + ""); // V0 = base + offset
+        // Écriture de la valeur
+        mw.storeOffset(MIPSRegister.T1, 0, MIPSRegister.V0); // tableau[index] = valeur
     }
 }

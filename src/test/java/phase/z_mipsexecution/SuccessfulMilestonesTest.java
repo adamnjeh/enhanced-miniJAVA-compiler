@@ -30,43 +30,43 @@ class SuccessfulMilestonesTest extends common.SuccessfulMilestonesTest {
 		Compiler.doNotStopAfterAssemblyCodeGeneration();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString1() {
 		super.jalonString1();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString2() {
 		super.jalonString2();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString3() {
 		super.jalonString3();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString4() {
 		super.jalonString4();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString5() {
 		super.jalonString5();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString6() {
 		super.jalonString6();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString7() {
 		super.jalonString7();
@@ -74,49 +74,49 @@ class SuccessfulMilestonesTest extends common.SuccessfulMilestonesTest {
 
 	// pas de jalon 8
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonString9() {
 		super.jalonString9();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile1() {
 		super.jalonFile1();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile2() {
 		super.jalonFile2();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile3() {
 		super.jalonFile3();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile4() {
 		super.jalonFile4();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile5() {
 		super.jalonFile5();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile6() {
 		super.jalonFile6();
 	}
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile7() {
 		super.jalonFile7();
@@ -124,7 +124,7 @@ class SuccessfulMilestonesTest extends common.SuccessfulMilestonesTest {
 
 	// pas de jalon 8
 
-	@Test@Disabled
+	@Test
 	@Override
 	protected void jalonFile9() {
 		super.jalonFile9();

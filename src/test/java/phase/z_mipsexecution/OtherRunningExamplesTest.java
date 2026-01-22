@@ -31,63 +31,63 @@ final class OtherRunningExamplesTest {
         Compiler.doNotStopAfterAssemblyCodeGeneration();
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("opérateurs")
     void testFile201() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/Test201.txt", "src/test/resources/Running/Test201.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("expressions et variables")
     void testFile202() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/Test202.txt", "src/test/resources/Running/Test202.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("initialisation")
     void testFile203() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/Test203.txt", "src/test/resources/Running/Test203.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("appel de fonction et (moins de 4) arguments")
     void testFile204() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/Test204.txt", "src/test/resources/Running/Test204.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("appel de fonction et (plus de 4) arguments")
     void testFile205() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/Test205.txt", "src/test/resources/Running/Test205.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("tableaux d'entiers")
     void testFile209() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/Test209.txt", "src/test/resources/Running/Test209.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("tableaux de booléens")
     void testFile219() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/Test219.txt", "src/test/resources/Running/Test219.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("fonction de Ackermann (récursion gourmande)")
     void testFileFonctionDeAckermann() {
         Assertions.assertDoesNotThrow(
                 () -> new Compiler("Running/AckermannFunction.txt", "AckermannFunction.mips").execute());
     }
 
-    @Test@Disabled
+    @Test
     @DisplayName("implem. simpl. de BigNum")
     void testFileImplemSimplisticBigNum() {
         Assertions.assertDoesNotThrow(

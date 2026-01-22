@@ -215,4 +215,7 @@ expr      ::= LIT_INT:a
            |  NEW:a INT LBRACK expr:b RBRACK:z
                 {: RESULT = ExprArrayNew.build(b, MJPrimitiveTypes.INT_ARRAY);
                    RESULT.addPosition(axleft, zxright); :}
+           |  NEW:a BOOLEAN LBRACK expr:b RBRACK:z
+                {: RESULT = ExprArrayNew.build(b, MJPrimitiveTypes.BOOL_ARRAY);
+                   RESULT.addPosition(axleft, zxright); :}
 ;
