@@ -17,10 +17,14 @@ sans être finalisé, et ce qui pose problème.
 
 ### État d'avancement des travaux sur la phase
 
-- [x] phase 1 : terminée
-- [] phase 2 : en cours
-- [] phase 3 : non commencé
-- [] À FAIRE 3 : terminé/presque terminé/en cours/commencé/non commencé
+- [x] Spécification JFlex (minijava.jflex) : terminée
+- [x] Spécification CUP (minijava.cup) : terminée
+- [x] Jalons 1-7 : terminés
+- [x] Jalon 9 (tableaux d'entiers) : terminé
+- [x] Visiteur PrettyPrint : fonctionnel
+- [x] Tests SuccessfulMilestonesTest : passent
+- [x] Tests ErrorsLexicalSyntacticTest : passent
+
 ### Questions
 
 **1. est-il possible de définir la valeur d'un entier sous la forme octale ?**
@@ -48,9 +52,24 @@ Oui, c'est tout à fait possible. La grammaire permet à la méthode main d'avoi
 
 ### Commentaires du binôme sur la phase :
 
-VOTRE TEXTE ICI ou SUPPRIMER CETTE LIGNE SI PAS DE COMMENTAIRE
+La phase 1 a été complétée avec succès. La spécification JFlex gère correctement les tokens (mots-clés, opérateurs, littéraux, identificateurs) et la spécification CUP implémente la grammaire complète de MiniJAVA avec les priorités et associativités correctes. Les tableaux d'entiers (`int[]`) et de booléens (`boolean[]`) sont supportés.
 
-## Phase 2 : 
+## Phase 2 : Analyse Sémantique : Table des symboles
+
+### État d'avancement des travaux sur la phase
+
+- [x] Visiteur DisplayVarDeclarations : terminé
+- [x] Visiteur DisplayScopes : terminé
+- [x] Visiteur DisplayVarDeclarationsInScopes : terminé
+- [x] Visiteur BuildSymTab : terminé
+- [x] Gestion de la variable `this` : terminée
+- [x] Détection des redéfinitions (already defined) : terminée
+- [x] CheckInheritance (cycles, héritage) : terminé
+- [x] VarUndefUnused (identificateurs non définis/utilisés) : terminé
+- [x] Support des tableaux dans la table des symboles : terminé
+- [x] Tests SuccessfulMilestonesTest : passent
+- [x] Tests ErrorsSemanticsUndefOrDupTest : passent
+- [x] Tests ErrorsSemanticsInheritanceTest : passent
 
 ### Questions
 
@@ -60,11 +79,11 @@ VOTRE TEXTE ICI ou SUPPRIMER CETTE LIGNE SI PAS DE COMMENTAIRE
 
 **2. lorsque l'on ajoute un nouveau type de nœud dans l'AST, faut-il modifier le visiteur par défaut AstVisitorDefault ? si oui, pourquoi ?**
 
-Oui, si on ajoute un nouveau type de nœud dans l’AST, il faut généralement mettre à jour le “contrat” de visite en ajoutant la méthode `visit(NouveauNoeud n)` (dans l’interface `AstVisitor`), puis fournir une implémentation correspondante dans `AstVisitorDefault` (souvent en déléguant à `defaultVisit(n)`). Sinon, les visiteurs existants ne compilent plus (car une méthode obligatoire manque), et/ou le nouveau nœud risque de ne pas être parcouru automatiquement : on perd alors la traversée récursive “standard” (descente dans les enfants, propagation d’infos), ce qui peut provoquer des oublis de vérification sémantique ou de génération de code sur des sous-arbres.
+Oui, si on ajoute un nouveau type de nœud dans l’AST, il faut généralement mettre à jour le “contrat” de visite en ajoutant la méthode `visit(NouveauNoeud n)` (dans l’interface `AstVisitor`), puis fournir une implémentation correspondante dans `AstVisitorDefault` (souvent en déléguant à `defaultVisit(n)`). Sinon, les visiteurs existants ne compilent plus (car une méthode obligatoire manque), et le nouveau nœud risque de ne pas être parcouru automatiquement : on perd alors la traversée récursive “standard” (descente dans les enfants, propagation d’infos), ce qui peut provoquer des oublis de vérification sémantique ou de génération de code sur des sous-arbres.
 
 **3. que fait notre compilateur en cas d'erreur dans la gestion de l'héritage (détection d'un cycle) ?**
 
-En cas d’erreur sur l’héritage (par exemple un cycle), notre passe de vérification de l’héritage (ex. `checkInheritance`) détecte la boucle, enregistre/affiche un message d’erreur, puis signale l’échec de l’analyse sémantique. À la fin de la phase sémantique, le compilateur considère qu’il y a des “Semantic Error(s)” et interrompt la compilation en levant une exception (type `CompilerException`) : la compilation s’arrête donc avant les phases suivantes, et aucun code MIPS n’est généré.
+En cas d’erreur sur l’héritage, notre passe de vérification de l’héritage (ex. `checkInheritance`) détecte la boucle, affiche un message d’erreur, puis signale l’échec de l’analyse sémantique. À la fin de la phase sémantique, le compilateur considère qu’il y a des “Semantic Error(s)” et interrompt la compilation en levant une exception (type `CompilerException`) : la compilation s’arrête donc avant les phases suivantes, et aucun code MIPS n’est généré.
 
 **4. notre compilateur considère-t-il comme une erreur de redéfinition l'écrasement d'un paramètre d'appel par une variable locale ? Qu'en est-il du compilateur javac ?**
 
@@ -74,7 +93,23 @@ Dans notre compilateur, ce n’est pas considéré comme une redéfinition : les
 
 Notre compilateur l’accepte : même si le `int b;` apparaît après `b = 0;` dans le texte, la construction de la table des symboles insère d’abord toutes les déclarations locales du bloc, puis vérifie/visite les instructions ; ainsi, `b` est déjà connu au moment où l’affectation `b = 0;` est analysée. En revanche, `javac` refuse ce code : en Java, la portée d’une variable locale commence à sa déclaration, donc utiliser `b` avant `int b;` déclenche une erreur de compilation (variable non déclarée à cet endroit).
 
-## Phase 3 : 
+### Commentaires du binôme sur la phase :
+
+La phase 2 a été complétée avec succès. La table des symboles est correctement construite avec l'arbre des portées. L'héritage Java est intégré dans l'arbre des portées après vérification de l'absence de cycles. Le bonus VarUndefUnused est implémenté avec la recherche des méthodes (liaison statique).
+
+## Phase 3 : Analyse Sémantique : Contrôle de type
+
+### État d'avancement des travaux sur la phase
+
+- [x] Visiteur TypeChecking : terminé
+- [x] Calcul de l'attribut Type pour toutes les expressions : terminé
+- [x] Vérification des contraintes de typage : terminée
+- [x] Support du transtypage implicite (héritage) : terminé
+- [x] Support des tableaux (ExprArrayNew, ExprArrayLookup, ExprArrayLength) : terminé
+- [x] Bonus VarUndefUnused avec recherche des méthodes : terminé
+- [x] Tests SuccessfulMilestonesTest : passent
+- [x] Tests ErrorsSemanticsTypingTest : passent
+- [x] Tests ErrorsSemanticsArrayTest : passent
 
 ### Questions
 
@@ -94,7 +129,21 @@ On voit que `Type` est un attribut synthétisé parce qu’il est calculé **en 
 
 `compareType(t1, t2)` est récursive parce qu’elle ne vérifie pas seulement l’égalité stricte des types : elle doit aussi décider si `t2` est compatible avec `t1` via le sous-typage (transtypage implicite **vers le haut** dans la hiérarchie des classes). Concrètement, si `t2` est un type de classe différent de `t1`, la méthode remonte la chaîne des ancêtres de `t2` (elle récupère la classe correspondant à `t2`, puis rappelle `compareType(t1, typeDuParentDe(t2))`, puis le parent du parent, ...) jusqu’à trouver `t1` ou atteindre la racine (`Object`/`null`). Cette récursion permet donc d’accepter des affectations/passage d’arguments du style « un `C` peut être utilisé là où on attend un `B` » lorsque `C extends B`.
 
+### Commentaires du binôme sur la phase :
+
+La phase 3 a été complétée avec succès. Le contrôle de type vérifie toutes les contraintes de typage de MiniJAVA, y compris le transtypage implicite via l'héritage (méthode récursive `compareType`). Les tableaux sont entièrement supportés avec vérification des types d'éléments.
+
 ## Phase 4 : Génération de la Représentation Intermédiaire (IR)
+
+### État d'avancement des travaux sur la phase
+
+- [x] Visiteur Intermediate : terminé
+- [x] Traduction de toutes les expressions : terminée
+- [x] Traduction de toutes les instructions : terminée
+- [x] Support des tableaux (QNewArray, QAssignArrayFrom, QAssignArrayTo, QLength) : terminé
+- [x] Optimisation des constantes à la compilation : terminée
+- [x] Court-circuit pour l'opérateur AND : terminé
+- [x] Tests SuccessfulMilestonesTest : passent
 
 ### Questions
 
@@ -162,17 +211,23 @@ Les labels (étiquettes) servent de **points de destination** pour les instructi
 
 **Pourquoi ?** Les labels sont essentiels car le code intermédiaire est linéaire (séquence d'instructions), mais l'exécution n'est pas toujours séquentielle : il faut des points de repère pour implémenter les sauts conditionnels, boucles et appels de fonctions. C'est l'équivalent des adresses/numéros de ligne en langage machine.
 
+### Commentaires du binôme sur la phase :
+
+La phase 4 a été complétée avec succès. La représentation intermédiaire génère du code à 3 adresses correct pour tous les nœuds de l'AST. Des optimisations ont été ajoutées : évaluation des constantes à la compilation et court-circuit pour l'opérateur AND.
 
 ## Phase 5 : Génération de Code MIPS
 
 ### État d'avancement des travaux sur la phase
 
-- [x] Phase 5 : terminée
-- [x] Implémentation de tous les visiteurs ToMips
-- [x] Support complet des tableaux (allocation, accès, longueur)
-- [x] Convention d'appel MIPS avec caller-save et callee-save
-- [x] Gestion des erreurs (array bounds, negative array size)
-- [x] Tous les tests passent (16/16 milestones)
+- [x] Visiteur ToMips : terminé
+- [x] Convention d'appel MIPS (caller-save, callee-save) : terminée
+- [x] Support des tableaux (allocation, accès, longueur) : terminé
+- [x] Vérification des bornes de tableaux : terminée
+- [x] Allocateur mémoire : terminé
+- [x] LinkRuntime (édition de liens) : terminé
+- [x] Tests SuccessfulMilestonesTest : passent (17/17)
+- [x] Tests OtherRunningExamplesTest : passent (9/10, 1 skipped UTF8)
+- [x] Tests BookModernCompilerTest : passent
 
 ### Questions
 
@@ -301,11 +356,20 @@ La Phase 5 a été complétée avec succès. Tous les visiteurs de ToMips ont é
 
 4. **Tests** : Les 16 tests de milestones passent tous, et l'exécution MIPS (avec MARS) produit les résultats attendus. Le compilateur MiniJAVA est maintenant complet et fonctionnel !
 
+## Résumé global du projet
 
-## Phase N : Titre de la phase
+### Fonctionnalités implémentées
 
-### État d'avancement des travaux sur la phase
+- [x] Phase 1 : Analyse lexicale et syntaxique (Jalons 1-9)
+- [x] Phase 2 : Table des symboles avec héritage
+- [x] Phase 3 : Contrôle de type complet
+- [x] Phase 4 : Génération de la représentation intermédiaire
+- [x] Phase 5 : Génération de code MIPS
+- [x] Tableaux d'entiers : support complet dans toutes les phases
+- [x] Bonus VarUndefUnused : recherche des méthodes avec liaison statique
 
-...
+### Tests
 
-### Commentaires du binôme sur la phase :
+- Tous les tests de milestones passent (phases 1-5)
+- Tests d'erreurs sémantiques passent
+- Exécution MIPS avec MARS fonctionnelle

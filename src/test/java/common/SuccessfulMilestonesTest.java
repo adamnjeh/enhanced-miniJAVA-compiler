@@ -169,4 +169,10 @@ public abstract class SuccessfulMilestonesTest {
 		Assertions.assertDoesNotThrow(
 				() -> new Compiler("Jalons/Test109.txt", "src/test/resources/Jalons/Test109.mips").execute());
 	}
+
+	@DisplayName("test bool array, fichier Jalons/boolArray.txt")
+	protected void boolArray() {
+		Assertions.assertDoesNotThrow(
+				() -> new Compiler("Jalons/boolArray.txt", "src/test/resources/Jalons/boolArray.mips").execute());
+	}
 }

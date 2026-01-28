@@ -389,6 +389,7 @@ public class TypeChecking extends AstVisitorDefault {
 	public void visit(final StmtPrint n) {
 		defaultVisit(n);
 		checkType(MJPrimitiveTypes.INT, getType(n.expr()), "println expects int", n);
+		
 	}
 
 	@Override
