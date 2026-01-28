@@ -28,14 +28,14 @@ final class SuccessfulStressSyntaxTest {
 		Compiler.stopAfterSyntax();
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("stress test syntaxe, sans tableau")
 	void jalonFile207() {
 		Assertions.assertDoesNotThrow(
 				() -> new Compiler("Running/StressTestSyntax207.txt", "StressTestSyntax207.mips").execute());
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("stress test syntaxe, avec tableau")
 	void jalonFile209() {
 		Assertions.assertDoesNotThrow(

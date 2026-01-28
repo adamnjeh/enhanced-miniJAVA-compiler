@@ -55,7 +55,7 @@ final class ErrorsSemanticsUndefOrDupTest {
 		Compiler.stopAfterSemantic();
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("no error in codeInFooBar")
 	void noErrorInCodeInBarBar() {
 		Assertions.assertDoesNotThrow(() -> stringCompiler(codeInBarBar("")));
@@ -68,35 +68,35 @@ final class ErrorsSemanticsUndefOrDupTest {
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("undefined class")
 	void test405SemanticError2() {
 		String toParse = codeInBarBar("") + "class Other {FooBar m;}";
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("no duplication field/formal")
 	void test405SemanticError3() {
 		Assertions.assertDoesNotThrow(() -> stringCompiler(codeInBarBar("")
 				+ "class Other {int k; public int k(){ return k;} // Not a duplication (field/method)\n}"));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("no duplication field/formal")
 	void test405SemanticError4() {
 		Assertions.assertDoesNotThrow(() -> stringCompiler(codeInBarBar("")
 				+ "class Other{public boolean l(int l){int l; // may be duplication with formal\n return l < l;}}"));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("override or duplication ?!?")
 	void test405SemanticError5() {
 		Assertions.assertDoesNotThrow(() -> stringCompiler(codeInBarBar("")
 				+ "class Other{public int over(int x, int y){ return 0; } // Override or Duplication ?!?\n }"));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("duplicated method")
 	void test405SemanticError6() {
 		Assertions.assertDoesNotThrow(
@@ -118,7 +118,7 @@ final class ErrorsSemanticsUndefOrDupTest {
 		Assertions.assertThrows(CompilerException.class, () -> stringCompiler(toParse));
 	}
 
-	@Test@Disabled
+	@Test
 	@DisplayName("undef method on type 2")
 	void test405SemanticError9() {
 		String toParse = codeInBarBar("i = op.start(); // FAIL : undef method");

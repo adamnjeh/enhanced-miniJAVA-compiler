@@ -130,9 +130,4 @@ class SuccessfulMilestonesTest extends common.SuccessfulMilestonesTest {
 		super.jalonFile9();
 	}
 
-	@Test
-	@Override
-	protected void boolArray() {
-		super.boolArray();
-	}
 }

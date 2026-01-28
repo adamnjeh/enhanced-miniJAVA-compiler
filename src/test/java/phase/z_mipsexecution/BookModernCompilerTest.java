@@ -28,32 +28,32 @@ final class BookModernCompilerTest {
 		Compiler.doNotStopAfterSemantic();
 	}
 
-	@Test@Disabled
+	@Test
 	void testFileBinarySearch() {
 		Assertions.assertDoesNotThrow(() -> new Compiler("Modern/BinarySearch.txt", "BinarySearch.mips").execute());
 	}
 
-	@Test@Disabled
+	@Test
 	void testFileBinaryTree() {
 		Assertions.assertDoesNotThrow(() -> new Compiler("Modern/BinaryTree.txt", "BinaryTree.mips").execute());
 	}
 
-	@Test@Disabled
+	@Test
 	void testFileBubbleSort() {
 		Assertions.assertDoesNotThrow(() -> new Compiler("Modern/BubbleSort.txt", "BubbleSort.mips").execute());
 	}
 
-	@Test@Disabled
+	@Test
 	void testFileFactorial() {
 		Assertions.assertDoesNotThrow(() -> new Compiler("Modern/Factorial.txt", "Factorial.mips").execute());
 	}
 
-	@Test@Disabled
+	@Test
 	void testFileLinearSearch() {
 		Assertions.assertDoesNotThrow(() -> new Compiler("Modern/LinearSearch.txt", "LinearSearch.mips").execute());
 	}
 
-	@Test@Disabled
+	@Test
 	void testFileQuickSort() {
 		Assertions.assertDoesNotThrow(() -> new Compiler("Modern/QuickSort.txt", "QuickSort.mips").execute());
 	}

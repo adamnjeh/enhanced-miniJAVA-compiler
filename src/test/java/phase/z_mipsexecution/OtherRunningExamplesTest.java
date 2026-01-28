@@ -94,7 +94,6 @@ final class OtherRunningExamplesTest {
                 () -> new Compiler("Running/ImplemSimplisticBigNum.txt", "ImplemSimplisticBigNum.mips").execute());
     }
 
-    @Disabled("disabled car potentiels pb caractères utf8 système de fichiers")
     @Test
     @DisplayName("peano + utf8 Матрёшка")
     void testFilePeanoPlusUTF8Матрёшка() {

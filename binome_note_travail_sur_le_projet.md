@@ -356,20 +356,4 @@ La Phase 5 a été complétée avec succès. Tous les visiteurs de ToMips ont é
 
 4. **Tests** : Les 16 tests de milestones passent tous, et l'exécution MIPS (avec MARS) produit les résultats attendus. Le compilateur MiniJAVA est maintenant complet et fonctionnel !
 
-## Résumé global du projet
 
-### Fonctionnalités implémentées
-
-- [x] Phase 1 : Analyse lexicale et syntaxique (Jalons 1-9)
-- [x] Phase 2 : Table des symboles avec héritage
-- [x] Phase 3 : Contrôle de type complet
-- [x] Phase 4 : Génération de la représentation intermédiaire
-- [x] Phase 5 : Génération de code MIPS
-- [x] Tableaux d'entiers : support complet dans toutes les phases
-- [x] Bonus VarUndefUnused : recherche des méthodes avec liaison statique
-
-### Tests
-
-- Tous les tests de milestones passent (phases 1-5)
-- Tests d'erreurs sémantiques passent
-- Exécution MIPS avec MARS fonctionnelle
