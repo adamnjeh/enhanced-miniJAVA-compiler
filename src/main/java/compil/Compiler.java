@@ -7,6 +7,12 @@ import phase.c_semantic.Semantic;
 import phase.c_semantic.SemanticTree;
 import phase.d_intermediate.Intermediate;
 import phase.d_intermediate.IntermediateRepresentation;
+// === IMPORT CYBERSÉCURITÉ ===
+// Phase F : Extensions de sécurité ajoutées au pipeline de compilation.
+// L'orchestrateur SecurityAnalysis regroupe tous les modules de sécurité
+// (analyse de teinte, détection de vulnérabilités, obfuscation, durcissement,
+// fuzzer grammatical, et moteur de règles) en une seule phase cohérente.
+import phase.f_security.SecurityAnalysis;
 
 /**
  * Point d'entrée du compilateur Minijava.
@@ -151,6 +157,18 @@ public class Compiler {
 				Debug.toBeContinued();
 				return;
 			}
+
+			// === PHASE F – ANALYSE DE SÉCURITÉ (pré-IR) ===
+			// Exécution des modules de sécurité travaillant sur l'AST :
+			//   F.1 Analyse de teinte (propagation de données non fiables)
+			//   F.2 Détection de vulnérabilités (patterns CWE connus)
+			//   F.6 Moteur de règles de sécurité (DSL configurable)
+			// Ces analyses sont effectuées AVANT la génération de la RI
+			// car elles n'ont besoin que de l'arbre syntaxique décoré.
+			Debug.log("=== Phase F Analyse de Sécurité (AST) ===");
+			SecurityAnalysis securiteAST = new SecurityAnalysis(axiom, semanticTree);
+			securiteAST.execute();
+
 			Debug.log("=== Phase D Génération de la Représentation Intermédiaire ===");
 			Debug.log("=== new IntermediateRepresentation                        ===");
 			IntermediateRepresentation ir = new Intermediate(axiom, semanticTree).execute();
@@ -159,6 +177,23 @@ public class Compiler {
 				Debug.toBeContinued();
 				return;
 			}
+
+			// === PHASE F – ANALYSE DE SÉCURITÉ (post-IR) ===
+			// Exécution des modules de sécurité travaillant sur la RI :
+			//   F.3 Obfuscation du code (insertion de code mort, prédicats opaques,
+			//       aplatissement du flot de contrôle)
+			//   F.4 Durcissement sécuritaire (canaris de pile, vérification des bornes,
+			//       initialisation mémoire)
+			// Ces transformations modifient la représentation intermédiaire
+			// et/ou injectent du code MIPS supplémentaire.
+			// Note : l'obfuscation est désactivée par défaut pour ne pas
+			// perturber les tests unitaires. Activer avec avecObfuscation().
+			Debug.log("=== Phase F Analyse de Sécurité (IR) ===");
+			SecurityAnalysis securiteIR = new SecurityAnalysis(axiom, semanticTree);
+			securiteIR.avecIR(ir);
+			// securiteIR.avecObfuscation(); // Décommenter pour activer l'obfuscation
+			securiteIR.execute();
+
 			Debug.log("=== Phase E Génération de Code ===");
 			new phase.e_codegen.CodeGen(ir, outfile).execute();
 			// Compiler.stopAfterAssemblyCodeGeneration();

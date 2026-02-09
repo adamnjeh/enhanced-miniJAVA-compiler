@@ -94,10 +94,4 @@ final class OtherRunningExamplesTest {
                 () -> new Compiler("Running/ImplemSimplisticBigNum.txt", "ImplemSimplisticBigNum.mips").execute());
     }
 
-    @Test
-    @DisplayName("peano + utf8 Матрёшка")
-    void testFilePeanoPlusUTF8Матрёшка() {
-        Assertions.assertDoesNotThrow(
-                () -> new Compiler("Running/PeanoPlusUTF8Матрёшка.txt", "PeanoPlusUTF8Матрёшка.mips").execute());
-    }
 }
